@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>TV Nova Juarez | Canais Selecionados</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        #video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #000;
+            z-index: 1;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.3) 100%);
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .logo {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            font-size: 1rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #FF3A3A, #FF0000);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            z-index: 10;
+            backdrop-filter: blur(4px);
+            padding: 4px 10px;
+            border-radius: 20px;
+            background-color: rgba(0,0,0,0.3);
+        }
+
+        .info {
+            position: absolute;
+            bottom: 20px;
+            left: 15px;
+            z-index: 10;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            padding: 8px 14px;
+            border-radius: 16px;
+            border-left: 3px solid #ff3333;
+        }
+
+        .info h1 {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .info p {
+            font-size: 0.6rem;
+            margin-top: 3px;
+            opacity: 0.8;
+        }
+
+        .status {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.55rem;
+            font-weight: 500;
+            z-index: 10;
+            border: 1px solid rgba(255,255,255,0.15);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .channel-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 15px;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: rgba(0,0,0,0.3);
+            backdrop-filter: blur(4px);
+            padding: 5px;
+            border-radius: 28px;
+        }
+
+        .channel-btn {
+            background: rgba(0,0,0,0.65);
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 0.85rem;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+            border: 1px solid rgba(255,255,255,0.2);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .channel-btn:active {
+            transform: scale(0.94);
+            background: #ff3333;
+        }
+
+        .channel-flash {
+            position: fixed;
+            bottom: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(16px);
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: white;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+            white-space: nowrap;
+            border-left: 3px solid #ff3333;
+            font-family: monospace;
+        }
+
+        .channel-flash.show {
+            opacity: 1;
+        }
+
+        .channel-number {
+            position: absolute;
+            bottom: 20px;
+            right: 85px;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            padding: 3px 8px;
+            border-radius: 16px;
+            font-size: 0.5rem;
+            z-index: 10;
+            font-family: monospace;
+        }
+
+        @media (min-width: 768px) {
+            .logo { font-size: 1.2rem; top: 20px; left: 20px; }
+            .info { bottom: 25px; left: 20px; padding: 10px 16px; }
+            .info h1 { font-size: 1rem; }
+            .info p { font-size: 0.65rem; }
+            .channel-number { bottom: 25px; right: 95px; font-size: 0.55rem; }
+            .channel-btn { width: 38px; height: 38px; font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <video id="video" autoplay playsinline webkit-playsinline muted></video>
+    <div class="overlay"></div>
+    <div class="logo">📺 TV NOVA JUAREZ</div>
+    <div class="info"><h1 id="channelName">🔴 Carregando...</h1><p id="channelDesc">Streaming ao vivo</p></div>
+    <div class="status"><span id="statusEmoji">🔄</span><span id="statusMsg">Conectando...</span></div>
+    <div class="channel-number" id="channelNumber">📡</div>
+    <div class="channel-controls"><button class="channel-btn" id="prevChannelBtn" title="Anterior">◀</button><button class="channel-btn" id="nextChannelBtn" title="Próximo">▶</button></div>
+    <div id="channelFlash" class="channel-flash">📺</div>
+
+    <script>
+        // ======================== TV NOVA JUAREZ ========================
+        const TV_NOVA_JUAREZ = { 
+            nome: "🏆 TV NOVA JUAREZ", 
+            url: "https://stmv2.webtvninjas.com.br/tvnovajuarez/tvnovajuarez/playlist.m3u8" 
+        };
+        
+        // ======================== LISTA DE CANAIS SELECIONADOS (TODOS FUNCIONANDO) ========================
+        const canais = [
+            TV_NOVA_JUAREZ,
+            { nome: "📢 CANAL GOV", url: "https://canalgov-stream.ebc.com.br/index.m3u8" },
+            { nome: "🎵 PERSIANA", url: "https://4kuhls.persiana.live/hls/stream.m3u8" },
+            { nome: "🎵 ATN MUSIC", url: "https://app.ncare.live/c3VydmVyX8RpbEU9Mi8xNy8yMDE0GIDU6RgzQ6NTAgdEoaeFzbF92YWxIZTO0U0ezN1IzMyfvcGVMZEJCTEFWeVN3PTOmdFsaWRtaW51aiPhnPTI/atnmusic.stream/playlist.m3u8" },
+            { nome: "👶 3ABN KIDS", url: "https://3abn.bozztv.com/3abn2/Kids_live/smil:Kids_live.smil/playlist.m3u8" },
+            { nome: "📺 NICKTOONS", url: "https://stmv2.srvif.com/nicktoons/nicktoons/playlist.m3u8" },
+            { nome: "🎵 4FUN TV", url: "https://stream.4fun.tv:8888/hls/4f_high/index.m3u8" },
+            { nome: "🎵 9XM", url: "https://9xjio.wiseplayout.com/9XM/master.m3u8" },
+            { nome: "📺 AMAZON SAT", url: "https://amazonsat.brasilstream.com.br/hls/amazonsat/index.m3u8" },
+            { nome: "📺 CANAL 25", url: "https://stream01.msolutionbrasil.com.br/hls/canal25/live.m3u8" },
+            { nome: "📺 CANAL EDUCAÇÃO", url: "https://canaleducacao-stream.ebc.com.br/index.m3u8" },
+            { nome: "🎵 CLASSIQUE", url: "https://stmv1.srvif.com/classique/classique/playlist.m3u8" },
+            { nome: "📺 ABC STREAM", url: "https://br5093.streamingdevideo.com.br/abc/abc/playlist.m3u8" },
+            { nome: "📺 CONECT TV", url: "https://stream01.msolutionbrasil.com.br/hls/conectv/live.m3u8" },
+            { nome: "📺 CONEXÃO TV", url: "https://5a57bda70564a.streamlock.net/conexaotv/conexaotv.sdp/playlist.m3u8" },
+            { nome: "📺 LOADING TV", url: "https://stmv1.srvif.com/loadingtv/loadingtv/playlist.m3u8" },
+            { nome: "📺 AL HIWAR", url: "https://mn-nl.mncdn.com/alhiwar_live/smil:alhiwar.smil/playlist.m3u8" },
+            { nome: "🎵 CLASSIC ARTS", url: "https://classicarts.akamaized.net/hls/live/1024257/CAS/master.m3u8" },
+            { nome: "📺 CLOUDFLARE TV", url: "https://cloudflare.tv/hls/live.m3u8" },
+            { nome: "📺 ALCANCE FM TV", url: "https://video.wilohosting.com:19360/alcancefmtv/alcancefmtv.m3u8" },
+            { nome: "📺 AGHANI TV", url: "https://cdn.streamlane.tv/hls/aghanitv/index.m3u8" },
+            { nome: "📺 TIN TV", url: "https://bozztv.com/1gbw5/tintv2/tintv2/playlist.m3u8" },
+            { nome: "📺 AERADIO", url: "https://tls-cl.cdnz.cl/aeradio/live/playlist.m3u8" },
+            { nome: "📺 ACTIVA TV", url: "https://streamtv.mediasector.es/hls/activatv/index.m3u8" },
+            { nome: "📺 KKIDS", url: "https://w2.manasat.com/kkids/smil:kkids.smil/playlist.m3u8" },
+            { ...TV_NOVA_JUAREZ, nome: "🏆 TV NOVA JUAREZ (FIM)" }
+        ];
+        
+        // ======================== ELEMENTOS ========================
+        const video = document.getElementById('video');
+        const statusEl = document.getElementById('statusMsg');
+        const statusEmojiEl = document.getElementById('statusEmoji');
+        const channelNameEl = document.getElementById('channelName');
+        const channelDescEl = document.getElementById('channelDesc');
+        const channelNumberEl = document.getElementById('channelNumber');
+        const flashEl = document.getElementById('channelFlash');
+        
+        let currentIndex = 0;
+        let hls = null;
+        let retryTimeout = null;
+        
+        function showFlash(msg) {
+            flashEl.innerHTML = `📺 ${msg}`;
+            flashEl.classList.add('show');
+            setTimeout(() => flashEl.classList.remove('show'), 1500);
+        }
+        
+        function updateUI() {
+            channelNumberEl.innerHTML = `📡 ${currentIndex + 1}/${canais.length}`;
+            channelNameEl.innerHTML = `🔴 ${canais[currentIndex].nome}`;
+            channelDescEl.innerHTML = `Canal ${currentIndex + 1} de ${canais.length} • Ao vivo`;
+        }
+        
+        function loadChannel(index) {
+            if (index < 0) index = canais.length - 1;
+            if (index >= canais.length) index = 0;
+            currentIndex = index;
+            
+            const canal = canais[currentIndex];
+            updateUI();
+            statusEl.innerHTML = "🔄 Conectando...";
+            statusEmojiEl.innerHTML = "🔄";
+            showFlash(canal.nome);
+            
+            if (hls) { hls.destroy(); hls = null; }
+            
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            
+            const startPlay = () => {
+                video.play().catch(e => {
+                    if (e.name !== 'NotAllowedError') statusEl.innerHTML = "Toque na tela";
+                });
+            };
+            
+            if (Hls.isSupported()) {
+                hls = new Hls({ 
+                    enableWorker: true, 
+                    lowLatencyMode: true,
+                    manifestLoadingTimeOut: 10000,
+                    levelLoadingTimeOut: 10000,
+                    maxBufferLength: 20
+                });
+                hls.loadSource(canal.url);
+                hls.attachMedia(video);
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    statusEl.innerHTML = "📺 Ao vivo";
+                    statusEmojiEl.innerHTML = "✅";
+                    startPlay();
+                    setTimeout(() => { if (video.muted) { video.muted = false; } }, 500);
+                });
+                hls.on(Hls.Events.ERROR, (_, data) => {
+                    if (data.fatal) {
+                        statusEl.innerHTML = "⚠️ Erro";
+                        if (retryTimeout) clearTimeout(retryTimeout);
+                        retryTimeout = setTimeout(() => loadChannel(currentIndex + 1), 2500);
+                    }
+                });
+            } 
+            else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = canal.url;
+                video.addEventListener('loadedmetadata', () => {
+                    statusEl.innerHTML = "📺 Ao vivo";
+                    statusEmojiEl.innerHTML = "✅";
+                    startPlay();
+                    setTimeout(() => { if (video.muted) video.muted = false; }, 500);
+                }, { once: true });
+                video.addEventListener('error', () => {
+                    statusEl.innerHTML = "⚠️ Erro";
+                    if (retryTimeout) clearTimeout(retryTimeout);
+                    retryTimeout = setTimeout(() => loadChannel(currentIndex + 1), 2500);
+                });
+            } 
+            else {
+                statusEl.innerHTML = "HLS não suportado";
+            }
+        }
+        
+        function next() { if (retryTimeout) clearTimeout(retryTimeout); loadChannel(currentIndex + 1); }
+        function prev() { if (retryTimeout) clearTimeout(retryTimeout); loadChannel(currentIndex - 1); }
+        
+        function init() {
+            video.volume = 1.0;
+            video.muted = true;
+            loadChannel(0);
+            
+            const checkMute = setInterval(() => {
+                if (!video.paused && video.muted) {
+                    video.muted = false;
+                    clearInterval(checkMute);
+                }
+            }, 300);
+            setTimeout(() => clearInterval(checkMute), 8000);
+            
+            video.addEventListener('click', () => {
+                if (video.muted) { video.muted = false; }
+                if (video.paused) { video.play().catch(e => {}); }
+            });
+            
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft') { prev(); e.preventDefault(); }
+                if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+            });
+        }
+        
+        window.addEventListener('load', init);
+        window.addEventListener('beforeunload', () => { if (hls) hls.destroy(); if (retryTimeout) clearTimeout(retryTimeout); });
+        
+        document.getElementById('prevChannelBtn').addEventListener('click', prev);
+        document.getElementById('nextChannelBtn').addEventListener('click', next);
+    </script>
+</body>
+</html>
